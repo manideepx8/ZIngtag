@@ -59,7 +59,34 @@ const stripMongoFields = (doc) => {
   return plain;
 };
 
-const requireDb = (req, res, next) => {
+let dbConnectPromise = null;
+
+async function ensureDbConnected() {
+  if (mongoose.connection.readyState === 1) return true;
+  if (!MONGODB_URI) return false;
+  if (!dbConnectPromise) {
+    dbConnectPromise = mongoose
+      .connect(MONGODB_URI, {
+        dbName: 'lost_and_found_detective',
+        serverSelectionTimeoutMS: 8000,
+      })
+      .then(async () => {
+        await seedDatabaseIfEmpty();
+        return true;
+      })
+      .catch((err) => {
+        dbConnectPromise = null;
+        console.error('MongoDB connection/seed error:', err.message);
+        return false;
+      });
+  }
+  return dbConnectPromise;
+}
+
+const requireDb = async (req, res, next) => {
+  if (mongoose.connection.readyState !== 1) {
+    await ensureDbConnected();
+  }
   if (mongoose.connection.readyState !== 1) {
     return res.status(503).json({
       ok: false,
@@ -189,7 +216,8 @@ async function insertUniqueActivityLogs(items) {
 }
 
 // Health check
-app.get('/api/health', (req, res) => {
+app.get('/api/health', async (req, res) => {
+  await ensureDbConnected();
   res.json({
     ok: true,
     dbConnected: mongoose.connection.readyState === 1,
@@ -1076,20 +1104,19 @@ async function startServer() {
   if (!MONGODB_URI) {
     console.error('MONGODB_URI is not set in environment variables.');
   } else {
-    try {
-      await mongoose.connect(MONGODB_URI, {
-        dbName: 'lost_and_found_detective',
-      });
+    const connected = await ensureDbConnected();
+    if (connected) {
       console.log('Connected to MongoDB (db: lost_and_found_detective)');
-      await seedDatabaseIfEmpty();
-    } catch (err) {
-      console.error('MongoDB connection/seed error:', err.message);
     }
   }
 
   app.listen(PORT, () => {
-    console.log(`Lost & Found Detective API listening on http://localhost:${PORT}`);
+    console.log(`Zingtag API listening on http://localhost:${PORT}`);
   });
 }
 
-startServer();
+if (!process.env.VERCEL) {
+  startServer();
+}
+
+export default app;
