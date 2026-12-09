@@ -197,7 +197,6 @@ export default function ReportItemForm({
     if (
       submitting ||
       !reporterName.trim() ||
-      !reporterPhone.trim() ||
       !title.trim() ||
       !description.trim() ||
       !location.trim()
@@ -207,7 +206,7 @@ export default function ReportItemForm({
 
     const commonPayload = {
       reporterName: reporterName.trim(),
-      reporterPhone: reporterPhone.trim(),
+      reporterPhone: reporterPhone.trim() || 'Not provided',
       image: image || null,
       title: title.trim(),
       description: description.trim(),
@@ -353,13 +352,12 @@ export default function ReportItemForm({
                 <Phone className="h-3.5 w-3.5 text-zinc-500" />
                 Contact Phone
                 <span className="font-normal text-zinc-400">
-                  (for executive call)
+                  (optional · for executive call)
                 </span>
               </label>
               <input
                 id="report-reporter-phone"
                 type="tel"
-                required
                 value={reporterPhone}
                 onChange={(e) => {
                   touchedRef.current.reporterPhone = true;

@@ -29,6 +29,8 @@ export default function AuthView({
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
 
+  const [submitting, setSubmitting] = useState(false);
+
   const isSignUp = mode === 'signup';
 
   const handleModeSwitch = (nextMode) => {
@@ -36,8 +38,9 @@ export default function AuthView({
     setError('');
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setError('');
 
     const cleanUsername = username.trim();
@@ -69,35 +72,45 @@ export default function AuthView({
         return;
       }
 
-      const result = onRegister?.({
-        username: cleanUsername,
-        password,
-        displayName: displayName.trim(),
-        phone: phone.trim(),
-      });
+      setSubmitting(true);
+      try {
+        const result = await onRegister?.({
+          username: cleanUsername,
+          password,
+          displayName: displayName.trim(),
+          phone: phone.trim(),
+        });
 
-      if (result && result.ok === false) {
-        setError(result.error || 'Could not create account. Please try again.');
+        if (result && result.ok === false) {
+          setError(result.error || 'Could not create account. Please try again.');
+        }
+      } finally {
+        setSubmitting(false);
       }
       return;
     }
 
-    const result = onLogin?.({
-      username: cleanUsername,
-      password,
-    });
+    setSubmitting(true);
+    try {
+      const result = await onLogin?.({
+        username: cleanUsername,
+        password,
+      });
 
-    if (result && result.ok === false) {
-      setError(result.error || 'Invalid username or password.');
-    } else if (!result && accounts.length > 0) {
-      const matched = accounts.find(
-        (acc) =>
-          acc.username?.toLowerCase() === cleanUsername.toLowerCase() &&
-          acc.password === password
-      );
-      if (!matched) {
-        setError('Invalid username or password.');
+      if (result && result.ok === false) {
+        setError(result.error || 'Invalid username or password.');
+      } else if (!result && accounts.length > 0) {
+        const matched = accounts.find(
+          (acc) =>
+            acc.username?.toLowerCase() === cleanUsername.toLowerCase() &&
+            acc.password === password
+        );
+        if (!matched) {
+          setError('Invalid username or password.');
+        }
       }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -302,10 +315,19 @@ export default function AuthView({
 
           <button
             type="submit"
-            className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-[#18181B] px-4 py-3 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#27272A] active:scale-[0.99] cursor-pointer"
+            disabled={submitting}
+            className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-[#18181B] px-4 py-3 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#27272A] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
           >
             {isSignUp ? <UserPlus className="h-3.5 w-3.5" /> : <LogIn className="h-3.5 w-3.5" />}
-            <span>{isSignUp ? 'Create Account & Continue' : 'Sign In'}</span>
+            <span>
+              {submitting
+                ? isSignUp
+                  ? 'Creating Account...'
+                  : 'Signing In...'
+                : isSignUp
+                ? 'Create Account & Continue'
+                : 'Sign In'}
+            </span>
           </button>
         </form>
       </section>

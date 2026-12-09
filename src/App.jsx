@@ -1054,20 +1054,22 @@ export default function App() {
     setActivityLogs((prev) => [newFoundLog, ...prev]);
     setNotifications((prev) => [newFoundNotif, ...prev]);
 
-    const [, result] = await Promise.all([
-      createFoundItem({
-        item: newFound,
-        activityLog: newFoundLog,
-        notification: newFoundNotif,
-      }),
-      detectMatchesWithAI({
-        lostItems,
-        foundItems: nextFoundList,
-        apiKey,
-        demoMode,
-        focusFoundItem: newFound,
-      }),
-    ]);
+    const foundCreatePromise = createFoundItem({
+      item: newFound,
+      activityLog: newFoundLog,
+      notification: newFoundNotif,
+    });
+    const matchPromise = detectMatchesWithAI({
+      lostItems,
+      foundItems: nextFoundList,
+      apiKey,
+      demoMode,
+      focusFoundItem: newFound,
+    });
+
+    const result = dbSyncedRef.current
+      ? (await Promise.all([foundCreatePromise, matchPromise]))[1]
+      : await matchPromise;
 
     const syncPayload = applyMatchesToState(
       result.matches,
@@ -1209,20 +1211,22 @@ export default function App() {
     setActivityLogs((prev) => [newLostLog, ...prev]);
     setNotifications((prev) => [newLostNotif, ...prev]);
 
-    const [, result] = await Promise.all([
-      createLostItem({
-        item: newLost,
-        activityLog: newLostLog,
-        notification: newLostNotif,
-      }),
-      detectMatchesWithAI({
-        lostItems: nextLostList,
-        foundItems,
-        apiKey,
-        demoMode,
-        focusLostItem: newLost,
-      }),
-    ]);
+    const lostCreatePromise = createLostItem({
+      item: newLost,
+      activityLog: newLostLog,
+      notification: newLostNotif,
+    });
+    const matchPromise = detectMatchesWithAI({
+      lostItems: nextLostList,
+      foundItems,
+      apiKey,
+      demoMode,
+      focusLostItem: newLost,
+    });
+
+    const result = dbSyncedRef.current
+      ? (await Promise.all([lostCreatePromise, matchPromise]))[1]
+      : await matchPromise;
 
     const syncPayload = applyMatchesToState(
       result.matches,
@@ -2878,25 +2882,6 @@ export default function App() {
             (!currentUser &&
               (activeView === 'report' || activeView === 'activity'))) && (
             <div className="space-y-2.5 md:mx-auto md:max-w-xl">
-              {authError && (
-                <div
-                  role="alert"
-                  className="flex items-start justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[11.5px] font-medium text-rose-700"
-                >
-                  <div className="flex items-start gap-2">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-                    <span>{authError}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setAuthError('')}
-                    aria-label="Dismiss authentication error"
-                    className="rounded-md p-0.5 text-rose-500 hover:bg-rose-100 cursor-pointer"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              )}
               <AuthView
                 accounts={accounts}
                 onLogin={handleLogin}

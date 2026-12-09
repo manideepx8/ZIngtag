@@ -1,5 +1,7 @@
 import 'dotenv/config';
 import dns from 'node:dns';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
@@ -68,7 +70,7 @@ async function ensureDbConnected() {
     dbConnectPromise = mongoose
       .connect(MONGODB_URI, {
         dbName: 'lost_and_found_detective',
-        serverSelectionTimeoutMS: 8000,
+        serverSelectionTimeoutMS: 4000,
       })
       .then(async () => {
         await seedDatabaseIfEmpty();
@@ -217,7 +219,10 @@ async function insertUniqueActivityLogs(items) {
 
 // Health check
 app.get('/api/health', async (req, res) => {
-  await ensureDbConnected();
+  await Promise.race([
+    ensureDbConnected(),
+    new Promise((resolve) => setTimeout(resolve, 1500)),
+  ]);
   res.json({
     ok: true,
     dbConnected: mongoose.connection.readyState === 1,
@@ -1115,7 +1120,11 @@ async function startServer() {
   });
 }
 
-if (!process.env.VERCEL) {
+const isDirectEntry =
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (!process.env.VERCEL && isDirectEntry) {
   startServer();
 }
 
