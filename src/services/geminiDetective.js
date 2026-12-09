@@ -102,10 +102,18 @@ export function preFilterCandidates(lostItems = [], foundItems = []) {
       const withinTimeWindow = timeDiffHours <= 48;
 
       if (sameCategory && withinTimeWindow && (locScore > 0 || descScore >= 0.2)) {
+        const recencyBonus = foundHours <= 0.5 ? 2 : 0;
+        const unlinkedBonus =
+          !found.executiveStatus || found.executiveStatus === 'none' ? 5 : 0;
         pairs.push({
           lost,
           found,
-          localScore: Math.round((locScore * 0.45 + descScore * 0.55) * 100),
+          localScore: Math.min(
+            100,
+            Math.round((locScore * 0.45 + descScore * 0.55) * 100) +
+              recencyBonus +
+              unlinkedBonus
+          ),
         });
       }
     }
@@ -364,16 +372,28 @@ export async function evaluateOwnershipAnswers({
     }
   }
 
-  const answerTokens = new Set(normalizeTokens(combinedAnswers));
-  const keywords = lostItem?.privateDetails?.keywords?.length
+  const answerTokens = new Set(normalizeMatchTokens(combinedAnswers));
+  const rawKeywords = lostItem?.privateDetails?.keywords?.length
     ? lostItem.privateDetails.keywords
-    : Array.from(new Set(normalizeTokens(privateSummary)));
+    : Array.from(
+        new Set(
+          normalizeMatchTokens(
+            privateSummary ||
+              `${lostItem?.title || ''} ${lostItem?.description || ''} ${
+                lostItem?.location || ''
+              }`
+          )
+        )
+      );
+  const keywords = Array.from(
+    new Set(rawKeywords.map((kw) => MATCH_SYNONYMS[kw.toLowerCase()] || kw.toLowerCase()))
+  );
   let hits = 0;
   for (const kw of keywords) {
     if (answerTokens.has(kw)) hits += 1;
   }
 
-  const verified = hits >= 2;
+  const verified = keywords.length <= 1 ? hits >= 1 : hits >= 2;
   const score = verified
     ? Math.min(99, 76 + hits * 6)
     : Math.max(15, hits * 25);

@@ -501,20 +501,16 @@ export default function App() {
   };
 
   const handleSelectLostItem = async (item) => {
+    setBellOpen(false);
+    if (activeView === 'browse' && selectedLostId === item.id && showVerification) {
+      return;
+    }
+
     setActiveView('browse');
     setSelectedLostId(item.id);
     setShowVerification(true);
     setVerificationResult(null);
-    setBellOpen(false);
-
-    if (item.id === 'lost-1' && item.status !== 'recovered') {
-      setAnswers([
-        'Red guitar pick, charging cable',
-        'Slight scuff on left ear cup hinge',
-      ]);
-    } else {
-      setAnswers(['', '']);
-    }
+    setAnswers(['', '']);
 
     setLoadingQuestions(true);
     const pairedFound = foundItems.find((f) => f.id === item.matchedFoundId) || null;
@@ -1094,14 +1090,7 @@ export default function App() {
           demoMode,
         });
         setQuestions(qRes.questions);
-        if (topLost.id === 'lost-1' && topLost.status !== 'recovered') {
-          setAnswers([
-            'Red guitar pick, charging cable',
-            'Slight scuff on left ear cup hinge',
-          ]);
-        } else {
-          setAnswers(['', '']);
-        }
+        setAnswers(['', '']);
         setShowVerification(true);
       }
     }
@@ -1124,16 +1113,22 @@ export default function App() {
   }) => {
     setSubmittingReport(true);
 
+    const hasPrivateClues = Boolean(
+      (privateMarks || '').trim() || (privateAccessories || '').trim()
+    );
     const detailParts = [
       privateAccessories ? `Accessories/contents: ${privateAccessories}` : '',
       privateMarks ? `Unique marks: ${privateMarks}` : '',
     ].filter(Boolean);
-    const privateSummary =
-      detailParts.join('. ') ||
-      'Owner submitted private verification details at report time.';
+    const privateSummary = hasPrivateClues
+      ? detailParts.join('. ')
+      : `Item: ${title}. Details: ${description}. Location: ${location}.`;
+    const keywordSource = hasPrivateClues
+      ? `${privateMarks} ${privateAccessories}`
+      : `${title} ${description} ${location}`;
     const privateKeywords = Array.from(
       new Set(
-        `${privateMarks} ${privateAccessories}`
+        keywordSource
           .toLowerCase()
           .replace(/[^a-z0-9\s]/g, ' ')
           .split(/\s+/)
@@ -1173,10 +1168,15 @@ export default function App() {
       privateDetails: {
         summary: privateSummary,
         keywords: privateKeywords,
-        defaultQuestions: [
-          '1. What specific items or accessories were inside or attached to the item?',
-          '2. Are there any unique scratches, markings, or stickers on the exterior?',
-        ],
+        defaultQuestions: hasPrivateClues
+          ? [
+              '1. What specific items or accessories were inside or attached to the item?',
+              '2. Are there any unique scratches, markings, or stickers on the exterior?',
+            ]
+          : [
+              '1. Describe the exact model, color, or condition of the item.',
+              '2. Where and roughly when did you lose this item?',
+            ],
       },
       handoffCode: null,
     };
